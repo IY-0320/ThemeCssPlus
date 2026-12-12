@@ -1216,16 +1216,23 @@ const closeCssManager = (fromBack = false)=>{
     return '';
 };
 /**
- * On phones the on-screen keyboard only shrinks the *visual* viewport, so a panel sized with
- * vh/dvh ends up partly behind the keyboard. Track the visual viewport and size the panel to it.
+ * SillyTavern asks for interactive-widget=resizes-content, so on Android the keyboard already
+ * shrinks the page itself and the panel (top + bottom: 0) follows it without any script. Only where
+ * the keyboard merely overlays the page (iOS) do we size the panel from the visual viewport.
  */
 let viewportFrame = null;
 const syncViewport = ()=>{
     viewportFrame = null;
     const vv = window.visualViewport;
     if (!vv || !manager) return;
-    manager.style.setProperty('--csss-vv-height', `${vv.height}px`);
-    manager.style.setProperty('--csss-vv-top', `${vv.offsetTop}px`);
+    const overlaid = vv.height < window.innerHeight - 1 || vv.offsetTop > 0;
+    if (overlaid) {
+        manager.style.setProperty('--csss-vv-height', `calc(${vv.height}px - var(--topBarBlockSize, 0px))`);
+        manager.style.setProperty('--csss-vv-top', `${vv.offsetTop}px`);
+    } else {
+        manager.style.removeProperty('--csss-vv-height');
+        manager.style.removeProperty('--csss-vv-top');
+    }
 };
 const onViewportChange = ()=>{
     if (viewportFrame == null) viewportFrame = requestAnimationFrame(syncViewport);

@@ -43,8 +43,8 @@ html > body {
     left: 0;
     transform: none;
     width: 100vw;
-    height: calc(100dvh - var(--topBarBlockSize, 0px));
-    height: calc(var(--csss-vv-height, 100dvh) - var(--topBarBlockSize, 0px));
+    /* 100dvh already shrinks with the keyboard (ST uses interactive-widget=resizes-content); --csss-vv-height is only set where the keyboard overlays the page (iOS) */
+    height: var(--csss-vv-height, calc(100dvh - var(--topBarBlockSize, 0px)));
     min-width: 0;
     resize: none;
     border-radius: 0;
