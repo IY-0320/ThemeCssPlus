@@ -1,6 +1,7 @@
-import { characters, getCurrentChatId, saveSettingsDebounced } from '../../../../script.js';
+import { characters, getCurrentChatId, saveSettingsDebounced, this_chid } from '../../../../script.js';
 import { extension_settings, getContext } from '../../../extensions.js';
-import { groups } from '../../../group-chats.js';
+import { groups, selected_group } from '../../../group-chats.js';
+import { eventSource, event_types } from '../../../events.js';
 import { power_user } from '../../../power-user.js';
 import { SlashCommand } from '../../../slash-commands/SlashCommand.js';
 import { ARGUMENT_TYPE, SlashCommandArgument, SlashCommandNamedArgument } from '../../../slash-commands/SlashCommandArgument.js';
@@ -103,7 +104,7 @@ function isTrueFlag(value) {
 const initSettings = ()=>{
     settings = Settings.from(extension_settings.cssSnippets ?? {});
     extension_settings.cssSnippets = settings;
-    settings.onCssChanged = ()=>updateCss();
+    settings.onCssChanged = ()=>updateCssDebounced();
     const synced = settings.getSynced();
     for (const snippetProps of synced) {
         const snippet = settings.snippetList.find(it=>it.id == snippetProps.id);
@@ -470,23 +471,30 @@ const init = async()=>{
         `,
     }));
 };
-const themeLoop = async()=>{
-    let theme = power_user.theme;
-    let chat = getContext().characterId ?? getContext().groupId;
-    while (true) {
-        if (theme != power_user.theme || chat != (getContext().characterId ?? getContext().groupId)) {
-            theme = power_user.theme;
-            chat = getContext().characterId ?? getContext().groupId;
-            updateCss();
-            if (manager) {
-                for (const snippet of settings.snippetList) {
-                    /**@type {HTMLInputElement}*/(snippet.li.querySelector('.csss--isTheme')).checked = snippet.isTheme;
-                    /**@type {HTMLInputElement}*/(snippet.li.querySelector('.csss--isChat')).checked = snippet.isChat;
-                }
-            }
+/** current theme + char/group, read cheaply (no getContext()) */
+const getThemeChatKey = ()=>`${power_user.theme}\u0000${this_chid ?? ''}\u0000${selected_group ?? ''}`;
+let lastThemeChatKey;
+const checkThemeChat = ()=>{
+    const key = getThemeChatKey();
+    if (key == lastThemeChatKey) return;
+    lastThemeChatKey = key;
+    updateCss();
+    if (manager) {
+        for (const snippet of settings.snippetList) {
+            if (!snippet.li) continue;
+            /**@type {HTMLInputElement}*/(snippet.li.querySelector('.csss--isTheme')).checked = snippet.isTheme;
+            /**@type {HTMLInputElement}*/(snippet.li.querySelector('.csss--isChat')).checked = snippet.isChat;
         }
-        await delay(500);
     }
+};
+const themeLoop = ()=>{
+    lastThemeChatKey = getThemeChatKey();
+    // react to ST events instead of polling constantly
+    for (const type of [event_types.CHAT_CHANGED, event_types.SETTINGS_UPDATED, event_types.GROUP_UPDATED]) {
+        if (type) eventSource.on(type, ()=>checkThemeChat());
+    }
+    // slow, cheap fallback (theme switches don't always fire an event)
+    setInterval(checkThemeChat, 2000);
 };
 
 
@@ -526,6 +534,8 @@ const sanitize = (css)=>{
     style.remove();
     return Array.from(sheet.cssRules).map(it=>(it.cssText) ?? '').join('\n');
 };
+/** last CSS written to the page, to avoid needless (expensive) full-page style recalculation */
+let lastCss = null;
 const updateCss = ()=>{
     if (!style) {
         style = document.createElement('style');
@@ -533,7 +543,7 @@ const updateCss = ()=>{
         document.head.append(style);
     }
     const snips = [];
-    style.innerHTML = [
+    const css = [
         '/*',
         ' * === GLOBAL SNIPPETS ===',
         ' */',
@@ -561,6 +571,9 @@ const updateCss = ()=>{
             ?.join('\n\n'),
         ),
     ].join('\n');
+    if (css == lastCss) return;
+    lastCss = css;
+    style.textContent = css;
 };
 
 /**
@@ -604,6 +617,9 @@ const registerBack = (close)=>{
 let releaseManagerBack;
 /**@type {()=>void} */
 let releaseSettingsBack;
+
+// typing in the editor saves on every keystroke: apply CSS at most every 150ms
+const updateCssDebounced = debounce(()=>updateCss(), 150);
 
 const updateExportSelection = ()=>{
     selectedCount.textContent = `${selectedList.length}`;

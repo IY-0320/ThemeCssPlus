@@ -1,5 +1,6 @@
 import { characters, getRequestHeaders, this_chid } from '../../../../../script.js';
 import { getContext } from '../../../../extensions.js';
+import { selected_group } from '../../../../group-chats.js';
 import { power_user } from '../../../../power-user.js';
 import { delay, uuidv4 } from '../../../../utils.js';
 import { FilesPluginApi } from '../index.js';
@@ -52,7 +53,8 @@ export class Snippet {
         return this.themeList.includes(power_user.theme);
     }
     get isChat() {
-        return this.charList.includes(characters[getContext().characterId]?.avatar) || this.groupList.includes(getContext().groupId);
+        // read ST's live values directly (getContext() builds a large object on every call)
+        return this.charList.includes(characters[this_chid]?.avatar) || (selected_group != null && this.groupList.includes(selected_group));
     }
     get theme() {
         return this.themeList.join(';');
