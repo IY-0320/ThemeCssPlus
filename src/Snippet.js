@@ -22,7 +22,8 @@ export class Snippet {
             delete props.isCollapsedd;
         }
         if (props.themeList === undefined) {
-            props.themeList = Object.keys((settingsProps ?? settings).themeSnippets).filter(key=>(settingsProps ?? settings).themeSnippets[key]?.includes(props.name));
+            const themeSnippets = (settingsProps ?? settings)?.themeSnippets ?? settings?.themeSnippets ?? {};
+            props.themeList = Object.keys(themeSnippets).filter(key=>themeSnippets[key]?.includes(props.name));
         }
         return Object.assign(new this(settings), props);
     }

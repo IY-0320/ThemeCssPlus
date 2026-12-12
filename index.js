@@ -131,18 +131,41 @@ const initSettings = ()=>{
         }
     }
 };
-const init = async()=>{
-    const h4 = document.querySelector('#CustomCSS-block > h4');
-    const btn = document.createElement('span'); {
-        btn.classList.add('csss--trigger');
-        btn.classList.add('menu_button');
-        btn.classList.add('menu_button_icon');
-        btn.classList.add('fa-solid');
-        btn.classList.add('fa-list-check');
+const addTriggerButtons = async()=>{
+    // button next to "Custom CSS" in User Settings (wait for it, in case the UI isn't ready yet)
+    let h4 = null;
+    for (let i = 0; i < 50 && !h4; i++) {
+        h4 = document.querySelector('#CustomCSS-block > h4');
+        if (!h4) await delay(200);
+    }
+    if (h4 && !h4.querySelector('.csss--trigger')) {
+        const btn = document.createElement('span');
+        btn.classList.add('csss--trigger', 'menu_button', 'menu_button_icon', 'fa-solid', 'fa-list-check');
         btn.title = 'Manage CSS snippets';
         btn.addEventListener('click', ()=>showCssManager());
         h4.append(btn);
+    } else if (!h4) {
+        console.warn('[CSSS]', 'Custom CSS header not found, use the extensions menu or /csss instead');
     }
+    // entry in the extensions (wand) menu as a fallback
+    const menu = document.querySelector('#extensionsMenu');
+    if (menu && !menu.querySelector('#csss--menuItem')) {
+        const item = document.createElement('div');
+        item.id = 'csss--menuItem';
+        item.classList.add('list-group-item', 'flex-container', 'flexGap5', 'interactable');
+        item.tabIndex = 0;
+        item.title = 'Manage CSS snippets';
+        const icon = document.createElement('div');
+        icon.classList.add('fa-solid', 'fa-list-check', 'extensionsMenuExtensionButton');
+        const label = document.createElement('span');
+        label.textContent = 'CSS Snippets';
+        item.append(icon, label);
+        item.addEventListener('click', ()=>showCssManager());
+        menu.append(item);
+    }
+};
+const init = async()=>{
+    addTriggerButtons();
     initSettings();
     try {
         FilesPluginApi = (await import('../SillyTavern-FilesPluginApi/api.js')).FilesPluginApi;
