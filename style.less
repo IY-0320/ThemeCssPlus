@@ -564,3 +564,55 @@ html > body {
 #csss--overlay .token.bracket-error {
   color: #ff1212cc;
 }
+
+/* === dialogs: cancel / OK row, solid backgrounds === */
+#csss--overlay {
+  /* theme colors without transparency, so nothing shows through dialogs */
+  --csss-solid-bg: var(--SmartThemeBlurTintColor);
+  --csss-solid-bg: rgb(from var(--SmartThemeBlurTintColor) r g b);
+}
+#csss--overlay > .csss--blocker > .csss--body.csss--expand {
+  grid-template-rows: 1fr auto;
+  background-color: var(--csss-solid-bg);
+}
+#csss--overlay > .csss--blocker > .csss--body.csss--themes {
+  background-color: var(--csss-solid-bg);
+}
+#csss--overlay > .csss--blocker > .csss--body .csss--dialogActions {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 0.5em;
+  padding: 0.5em;
+  border-top: 1px solid var(--SmartThemeBorderColor);
+}
+#csss--overlay > .csss--blocker > .csss--body .csss--dialogActions > .menu_button {
+  margin: 0;
+  padding: 0.5em 1.5em;
+  min-width: 5em;
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+}
+#csss--overlay > .csss--blocker > .csss--body .csss--dialogActions > .csss--ok {
+  background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 35%, transparent);
+}
+
+/* === settings screen inside the manager === */
+#csss--overlay > #csss--settings-v2[data-user-settings="user-settings-v2-block"] {
+  z-index: 20;
+  padding: 0.5em;
+  box-sizing: border-box;
+  background-color: var(--csss-solid-bg);
+}
+#csss--overlay > #csss--settings-v2 .headerWrapper {
+  align-items: center;
+  gap: 0.5em;
+}
+@container (max-width: 600px) {
+  #csss--overlay > #csss--settings-v2 > .wrapper .settingsWrapper .categoriesWrapper {
+    display: none;
+  }
+  #csss--overlay > #csss--settings-v2 > .wrapper .settingsWrapper .contentWrapper .item {
+    padding: 1em 0.5em;
+  }
+}

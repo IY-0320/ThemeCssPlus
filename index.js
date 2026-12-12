@@ -563,6 +563,48 @@ const updateCss = ()=>{
     ].join('\n');
 };
 
+/**
+ * Layers (manager, editor, dialogs) that the phone / browser back button closes.
+ * @type {{close:()=>(boolean|void)}[]}
+ */
+const backStack = [];
+let ignorePop = 0;
+window.addEventListener('popstate', ()=>{
+    if (ignorePop > 0) {
+        ignorePop--;
+        return;
+    }
+    const entry = backStack.pop();
+    if (!entry) return;
+    if (entry.close() === false) {
+        // closing was refused (e.g. user wants to keep editing) -> restore the history entry
+        backStack.push(entry);
+        history.pushState({ csss: true }, '');
+    }
+});
+/**
+ * Register a layer that the back button should close.
+ * @param {()=>(boolean|void)} close called when back is pressed; return false to stay open
+ * @returns {()=>void} call this when the layer was closed by a button instead
+ */
+const registerBack = (close)=>{
+    const entry = { close };
+    backStack.push(entry);
+    history.pushState({ csss: true }, '');
+    return ()=>{
+        const idx = backStack.indexOf(entry);
+        if (idx == -1) return;
+        const count = backStack.length - idx;
+        backStack.splice(idx);
+        ignorePop++;
+        history.go(-count);
+    };
+};
+/**@type {()=>void} */
+let releaseManagerBack;
+/**@type {()=>void} */
+let releaseSettingsBack;
+
 const updateExportSelection = ()=>{
     selectedCount.textContent = `${selectedList.length}`;
     const filtered = snippetDomMapper.filter(it=>!it.li.classList.contains('csss--isFiltered') && !it.li.classList.contains('csss--isHidden')).map(it=>it.snippet);
@@ -767,6 +809,7 @@ const showThemes = (snippet) => {
                 ok.textContent = 'OK';
                 ok.addEventListener('click', ()=>{
                     blocker.remove();
+                    release();
                 });
                 body.append(ok);
             }
@@ -774,6 +817,9 @@ const showThemes = (snippet) => {
         }
         manager.append(blocker);
     }
+    const release = registerBack(()=>{
+        blocker.remove();
+    });
 };
 /**
  *
@@ -783,6 +829,21 @@ const showThemes = (snippet) => {
 const expand = (snippet, ta) => {
     /**@type {import('./lib/prism-code-editor/types.js').PrismEditor} */
     let editor;
+    const original = snippet.content;
+    const isChanged = ()=>editor && editor.value != original;
+    const confirmDiscard = ()=>!isChanged() || confirm('수정한 내용을 버리고 원래대로 되돌릴까요?');
+    const finish = ()=>{
+        ta.innerHTML = highlightText(snippet.content, 'css');
+        editor.remove();
+        blocker.remove();
+    };
+    const revert = ()=>{
+        if (snippet.content != original) {
+            snippet.content = original;
+            snippet.save();
+        }
+        finish();
+    };
     const blocker = document.createElement('div'); {
         blocker.classList.add('csss--blocker');
         const body = document.createElement('div'); {
@@ -793,23 +854,44 @@ const expand = (snippet, ta) => {
                 editor = createSnippetEditor(content, snippet);
                 body.append(content);
             }
-            const ok = document.createElement('button'); {
-                ok.classList.add('csss--ok');
-                ok.classList.add('menu_button');
-                ok.textContent = 'OK';
-                ok.addEventListener('click', ()=>{
-                    snippet.content = editor.value;
-                    snippet.save();
-                    ta.innerHTML = highlightText(snippet.content, 'css');
-                    editor.remove();
-                    blocker.remove();
-                });
-                body.append(ok);
+            const actions = document.createElement('div'); {
+                actions.classList.add('csss--dialogActions');
+                const cancel = document.createElement('button'); {
+                    cancel.classList.add('csss--cancel');
+                    cancel.classList.add('menu_button');
+                    cancel.textContent = '취소';
+                    cancel.title = '수정한 내용을 버리고 돌아가기 (뒤로가기)';
+                    cancel.addEventListener('click', ()=>{
+                        if (!confirmDiscard()) return;
+                        revert();
+                        release();
+                    });
+                    actions.append(cancel);
+                }
+                const ok = document.createElement('button'); {
+                    ok.classList.add('csss--ok');
+                    ok.classList.add('menu_button');
+                    ok.textContent = 'OK';
+                    ok.title = '수정한 내용 적용';
+                    ok.addEventListener('click', ()=>{
+                        snippet.content = editor.value;
+                        snippet.save();
+                        finish();
+                        release();
+                    });
+                    actions.append(ok);
+                }
+                body.append(actions);
             }
             blocker.append(body);
         }
         manager.append(blocker);
     }
+    // phone / browser back button = cancel
+    const release = registerBack(()=>{
+        if (!confirmDiscard()) return false;
+        revert();
+    });
 };
 /**
  * @param {Snippet} snippet
@@ -1017,8 +1099,10 @@ const deleteSnippet = (snippet)=>{
     }
     snippet.save();
 };
-const closeCssManager = ()=>{
+const closeCssManager = (fromBack = false)=>{
     if (!manager) return '';
+    if (!fromBack) releaseManagerBack?.();
+    releaseManagerBack = null;
     settings.snippetList.filter(it=>it.isWatching).forEach(it=>it.stopEditLocally());
     if (settings.dom?.classList.contains('csss--active')) settings.hide();
     try { $(list).sortable('destroy'); } catch { /* empty */ }
@@ -1363,14 +1447,34 @@ const showCssManagerInner = async()=>{
     });
 
     const settingsBtn = dom.querySelector('#csss--settings');
-    settingsBtn.addEventListener('click', ()=>{
-        settings.toggle(manager);
+    if (!settings.csssHidePatched) {
+        // make the back button close the settings screen, too
+        settings.csssHidePatched = true;
+        const originalHide = settings.hide.bind(settings);
+        settings.hide = ()=>{
+            originalHide();
+            const release = releaseSettingsBack;
+            releaseSettingsBack = null;
+            release?.();
+        };
+    }
+    settingsBtn.addEventListener('click', async()=>{
+        await settings.toggle(manager);
+        if (settings.dom?.classList.contains('csss--active') && !releaseSettingsBack) {
+            releaseSettingsBack = registerBack(()=>{
+                releaseSettingsBack = null;
+                settings.hide();
+            });
+        }
     });
 
     dom.querySelector('.csss--add').addEventListener('click', ()=>createSnippet());
 
     document.body.append(manager);
     manager.focus();
+    releaseManagerBack = registerBack(()=>{
+        closeCssManager(true);
+    });
 
     // drag & drop sorting (SillyTavern already ships jQuery UI)
     $(list).sortable({
