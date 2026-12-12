@@ -1167,6 +1167,7 @@ const deleteSnippet = (snippet)=>{
 };
 const closeCssManager = (fromBack = false)=>{
     if (!manager) return '';
+    stopViewportSync();
     if (!fromBack) releaseManagerBack?.();
     releaseManagerBack = null;
     settings.snippetList.filter(it=>it.isWatching).forEach(it=>it.stopEditLocally());
@@ -1178,6 +1179,32 @@ const closeCssManager = (fromBack = false)=>{
     while (selectedList.length > 0) selectedList.pop();
     while (snippetDomMapper.pop());
     return '';
+};
+/**
+ * On phones the on-screen keyboard only shrinks the *visual* viewport, so a panel sized with
+ * vh/dvh ends up partly behind the keyboard. Track the visual viewport and size the panel to it.
+ */
+let viewportFrame = null;
+const syncViewport = ()=>{
+    viewportFrame = null;
+    const vv = window.visualViewport;
+    if (!vv || !manager) return;
+    manager.style.setProperty('--csss-vv-height', `${vv.height}px`);
+    manager.style.setProperty('--csss-vv-top', `${vv.offsetTop}px`);
+};
+const onViewportChange = ()=>{
+    if (viewportFrame == null) viewportFrame = requestAnimationFrame(syncViewport);
+};
+const startViewportSync = ()=>{
+    syncViewport();
+    window.visualViewport?.addEventListener('resize', onViewportChange);
+    window.visualViewport?.addEventListener('scroll', onViewportChange);
+};
+const stopViewportSync = ()=>{
+    window.visualViewport?.removeEventListener('resize', onViewportChange);
+    window.visualViewport?.removeEventListener('scroll', onViewportChange);
+    if (viewportFrame != null) cancelAnimationFrame(viewportFrame);
+    viewportFrame = null;
 };
 /**
  * Make the manager panel draggable by its header.
@@ -1538,6 +1565,7 @@ const showCssManagerInner = async()=>{
 
     document.body.append(manager);
     manager.focus();
+    startViewportSync();
     releaseManagerBack = registerBack(()=>{
         closeCssManager(true);
     });

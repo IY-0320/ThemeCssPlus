@@ -1,5 +1,8 @@
 @import (inline) url("./lib/prism-code-editor/layout.css");
-@import (inline) url("./lib/prism-code-editor/themes/vs-code-dark.css");
+/* editor color theme, scoped to the manager so it does not leak into ST code blocks */
+#csss--overlay {
+	@import (inline) url("./lib/prism-code-editor/themes/vs-code-dark.css");
+}
 @import url('./UserSettings.style.css');
 
 html > body {
@@ -37,11 +40,12 @@ html > body {
 }
 @media screen and (max-width: 1000px) {
   #csss--overlay {
-    top: var(--topBarBlockSize, 0);
+    top: calc(var(--csss-vv-top, 0px) + var(--topBarBlockSize, 0px));
     left: 0;
     transform: none;
     width: 100vw;
     height: calc(100dvh - var(--topBarBlockSize, 0px));
+    height: calc(var(--csss-vv-height, 100dvh) - var(--topBarBlockSize, 0px));
     min-width: 0;
     resize: none;
     border-radius: 0;
@@ -631,4 +635,15 @@ html > body {
 #csss--overlay .prism-search input {
   color: var(--SmartThemeBodyColor);
   max-width: 100%;
+}
+
+/* === search: clearly visible matches === */
+#csss--overlay .pce-matches span {
+  background: color-mix(in srgb, var(--SmartThemeQuoteColor) 35%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--SmartThemeQuoteColor) 70%, transparent);
+  border-radius: 2px;
+}
+#csss--overlay .pce-matches .match {
+  background: color-mix(in srgb, var(--SmartThemeQuoteColor) 70%, transparent);
+  outline: 2px solid var(--SmartThemeQuoteColor);
 }
