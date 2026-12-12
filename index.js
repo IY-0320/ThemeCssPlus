@@ -10,12 +10,67 @@ import { debounce, delay, getSortableDelay, isTrueBoolean } from '../../../utils
 
 import './lib/prism-code-editor/prism/languages/css.js';
 import { highlightText } from './lib/prism-code-editor/prism/index.js';
+import { createEditor } from './lib/prism-code-editor/index.js';
+import { highlightBracketPairs } from './lib/prism-code-editor/extensions/matchBrackets/highlight.js';
+import { matchBrackets } from './lib/prism-code-editor/extensions/matchBrackets/index.js';
+import { indentGuides } from './lib/prism-code-editor/extensions/guides.js';
+import { defaultCommands } from './lib/prism-code-editor/extensions/commands.js';
+import { autoComplete, registerCompletions, fuzzyFilter } from './lib/prism-code-editor/extensions/autocomplete/index.js';
+import { cursorPosition } from './lib/prism-code-editor/extensions/cursor.js';
+import { cssCompletion } from './lib/prism-code-editor/extensions/autocomplete/css/index.js';
 
 import { Settings } from './src/Settings.js';
 import { Snippet } from './src/Snippet.js';
 
 
 const NAME = new URL(import.meta.url).pathname.split('/').at(-2);
+/** base URL of this extension's folder (works no matter what the folder is called) */
+const BASE_URL = new URL('.', import.meta.url);
+
+// stylesheets for the code editor's autocomplete
+for (const css of ['lib/prism-code-editor/autocomplete.css', 'lib/prism-code-editor/autocomplete-icons.css']) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL(css, BASE_URL).href;
+    document.head.append(link);
+}
+
+registerCompletions(['css'], {
+    sources: [cssCompletion()],
+});
+/**
+ * @param {HTMLElement} content
+ * @param {Snippet} snippet
+ */
+const createSnippetEditor = (content, snippet)=>{
+    return createEditor(
+        content,
+        {
+            value: snippet.content,
+            insertSpaces: false,
+            language: 'css',
+            lineNumbers: true,
+            readOnly: false,
+            tabSize: 4,
+            wordWrap: false,
+            onUpdate: (value)=>{
+                snippet.content = value;
+                snippet.save();
+            },
+        },
+        highlightBracketPairs(),
+        matchBrackets(true),
+        indentGuides(),
+        defaultCommands(),
+        cursorPosition(),
+        autoComplete({
+            filter: fuzzyFilter,
+            closeOnBlur: true,
+            explicitOnly: false,
+            preferAbove: true,
+        }),
+    );
+};
 const watchCss = async()=>{
     try {
         const FilesPluginApi = (await import('../SillyTavern-FilesPluginApi/api.js')).FilesPluginApi;
@@ -28,18 +83,11 @@ const watchCss = async()=>{
             NAME,
             'style.css',
         ].join('/');
-        const mStyle = document.createElement('style');
-        if (manager) manager.document.body.append(mStyle);
         const ev = await FilesPluginApi.watch(path);
         ev.addEventListener('message', async(/**@type {boolean}*/exists)=>{
             if (!exists) return;
             style.innerHTML = await (await FilesPluginApi.get(path)).text();
             document.querySelector(`#third-party_${NAME}-css`)?.remove();
-            mStyle.innerHTML = style.innerHTML;
-            if (manager) {
-                manager.document.body.append(mStyle);
-                manager.document.querySelector(`#third-party_${NAME}-css`)?.remove();
-            }
         });
     } catch { /* empty */ }
 };
@@ -101,7 +149,6 @@ const init = async()=>{
         hasFilesPlugin = true;
     } catch { /* empty */ }
     updateCss();
-    addEventListener('beforeunload', ()=>manager?.close());
 
     themeLoop();
 
@@ -423,14 +470,12 @@ const themeLoop = async()=>{
 
 /**@type {Settings} */
 let settings;
-/**@type {Window} */
+/**@type {HTMLElement} */
 let manager;
 /**@type {HTMLElement} */
 let snippetTemplate;
 /**@type {HTMLStyleElement} */
 let style;
-/**@type {HTMLStyleElement} */
-let managerStyle;
 /**@type {Boolean} */
 let isExporting = false;
 /**@type {Object[]} */
@@ -493,9 +538,6 @@ const updateCss = ()=>{
             ?.join('\n\n'),
         ),
     ].join('\n');
-    if (managerStyle) {
-        managerStyle.innerHTML = style.innerHTML;
-    }
 };
 
 const updateExportSelection = ()=>{
@@ -547,7 +589,7 @@ const showThemes = (snippet) => {
                                 cb.checked = snippet.themeList.includes(theme);
                                 cb.addEventListener('click', ()=>{
                                     if (theme == power_user.theme) {
-                                        const ogCb = snippetDomMapper.find(it=>it.snippet == snippet).li.querySelector('csss--isTheme');
+                                        const ogCb = snippetDomMapper.find(it=>it.snippet == snippet).li.querySelector('.csss--isTheme');
                                         ogCb.click();
                                         cb.checked = ogCb.checked;
                                     } else {
@@ -587,7 +629,7 @@ const showThemes = (snippet) => {
                                     cb.checked = true;
                                     cb.addEventListener('click', ()=>{
                                         if (theme == power_user.theme) {
-                                            const ogCb = snippetDomMapper.find(it=>it.snippet == snippet).li.querySelector('csss--isTheme');
+                                            const ogCb = snippetDomMapper.find(it=>it.snippet == snippet).li.querySelector('.csss--isTheme');
                                             ogCb.click();
                                             cb.checked = ogCb.checked;
                                         } else {
@@ -632,7 +674,7 @@ const showThemes = (snippet) => {
                                 cb.checked = true;
                                 cb.addEventListener('click', ()=>{
                                     if (char == characters[getContext().characterId]?.avatar) {
-                                        const ogCb = snippetDomMapper.find(it=>it.snippet == snippet).li.querySelector('csss--isTheme');
+                                        const ogCb = snippetDomMapper.find(it=>it.snippet == snippet).li.querySelector('.csss--isChat');
                                         ogCb.click();
                                         cb.checked = ogCb.checked;
                                     } else {
@@ -665,8 +707,8 @@ const showThemes = (snippet) => {
                                 cb.type = 'checkbox';
                                 cb.checked = true;
                                 cb.addEventListener('click', ()=>{
-                                    if (char == groups.find(it=>it.id == getContext().groupId)) {
-                                        const ogCb = snippetDomMapper.find(it=>it.snippet == snippet).li.querySelector('csss--isTheme');
+                                    if (char == getContext().groupId) {
+                                        const ogCb = snippetDomMapper.find(it=>it.snippet == snippet).li.querySelector('.csss--isChat');
                                         ogCb.click();
                                         cb.checked = ogCb.checked;
                                     } else {
@@ -706,7 +748,7 @@ const showThemes = (snippet) => {
             }
             blocker.append(body);
         }
-        manager.document.body.append(blocker);
+        manager.append(blocker);
     }
 };
 /**
@@ -724,7 +766,7 @@ const expand = (snippet, ta) => {
             body.classList.add('csss--expand');
             const content = document.createElement('div'); {
                 content.classList.add('csss--editor');
-                editor = manager.window.createEditor(content, snippet);
+                editor = createSnippetEditor(content, snippet);
                 body.append(content);
             }
             const ok = document.createElement('button'); {
@@ -741,7 +783,7 @@ const expand = (snippet, ta) => {
             }
             blocker.append(body);
         }
-        manager.document.body.append(blocker);
+        manager.append(blocker);
     }
 };
 /**
@@ -897,7 +939,7 @@ const makeSnippetDom = (snippet)=>{
         /**@type {HTMLElement} */
         const remove = li.querySelector('.csss--remove'); {
             remove.addEventListener('click', ()=>{
-                if (manager.window.confirm('Are you sure you want to delete this CSS snippet?\n\nThis cannot be undone!')) {
+                if (confirm('Are you sure you want to delete this CSS snippet?\n\nThis cannot be undone!')) {
                     deleteSnippet(snippet);
                 }
             });
@@ -950,140 +992,77 @@ const deleteSnippet = (snippet)=>{
     }
     snippet.save();
 };
+const closeCssManager = ()=>{
+    if (!manager) return '';
+    settings.snippetList.filter(it=>it.isWatching).forEach(it=>it.stopEditLocally());
+    if (settings.dom?.classList.contains('csss--active')) settings.hide();
+    try { $(list).sortable('destroy'); } catch { /* empty */ }
+    manager.remove();
+    manager = null;
+    isExporting = false;
+    while (selectedList.length > 0) selectedList.pop();
+    while (snippetDomMapper.pop());
+    return '';
+};
+/**
+ * Make the manager panel draggable by its header.
+ * @param {HTMLElement} panel
+ * @param {HTMLElement} handle
+ */
+const makeDraggable = (panel, handle)=>{
+    handle.addEventListener('pointerdown', (evt)=>{
+        if (evt.button != 0) return;
+        if (window.matchMedia('(max-width: 1000px)').matches) return;
+        evt.preventDefault();
+        const rect = panel.getBoundingClientRect();
+        const dx = evt.clientX - rect.left;
+        const dy = evt.clientY - rect.top;
+        const move = (e)=>{
+            const left = Math.min(Math.max(0, e.clientX - dx), window.innerWidth - 50);
+            const top = Math.min(Math.max(0, e.clientY - dy), window.innerHeight - 50);
+            panel.style.left = `${left}px`;
+            panel.style.top = `${top}px`;
+            panel.style.transform = 'none';
+        };
+        const up = ()=>{
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+    });
+};
 const showCssManager = async()=>{
     if (manager) {
         manager.focus();
         return '';
     }
     while (snippetDomMapper.pop());
-    manager = window.open(
-        `${location.protocol}//${location.host}/scripts/extensions/third-party/SillyTavern-CssSnippets/html/manager.html`,
-        'snippetManager',
-        [
-            'popup',
-            'innerWidth=700',
-            'innerHeight=500',
-        ].join(','),
-    );
-    await new Promise(resolve=>{
-        let isResolved = false;
-        delay(2000).then(()=>{
-            if (isResolved) return;
-            console.log('[CSSS]', 'LOAD TIMEOUT');
-            isResolved = true;
-            // manager.window.alert(`Manager window load event timed out after 2 seconds.\n\nLet's try to continue anyways.`);
-            resolve();
-        });
-        manager.addEventListener('load', (evt)=>{
-            if (isResolved) return;
-            console.log('[CSSS]', 'LOAD', evt);
-            isResolved = true;
-            resolve();
-        });
-    });
-    let isUnloaded = false;
-    manager.addEventListener('unload', (evt)=>{
-        console.log('[CSSS]', 'UNLOAD (no action)', evt);
-        isUnloaded = true;
-        settings.snippetList.filter(it=>it.isWatching).forEach(it=>it.stopEditLocally());
-    });
-    if (!manager) return '';
-    const setup = ()=>{
-        manager.document.title = 'SillyTavern CSS Snippets';
-        manager.document.head.parentElement.setAttribute('style', document.head.parentElement.getAttribute('style'));
-        manager.document.body.classList.add('csss--body');
-        const base = document.createElement('base');
-        base.href = `${location.protocol}//${location.host}`;
-        manager.document.head.append(base);
-        // manager.document.body.innerHTML = '<h1>Loading...</h1>';
-        Array.from(document.querySelectorAll('link[rel="stylesheet"]:not([href*="/extensions/"]), style')).forEach(it=>manager.document.head.append(it.cloneNode(true)));
-        managerStyle = manager.document.querySelector('#csss--css-snippets');
-    };
-    setup();
-    /**@type {HTMLElement} */
-    const dom = manager.document.querySelector('#csss--root');
-    // @ts-ignore
-    manager.sortableStop = ()=>{
-        // @ts-ignore
-        settings.snippetList.sort((a,b)=>Array.from(list.children).findIndex(it=>it.snippet == a) - Array.from(list.children).findIndex(it=>it.snippet == b));
-        saveSettingsDebounced();
-    };
-    // @ts-ignore
-    manager.sortableDelay = getSortableDelay();
-    const scripts = [
-        '/lib/jquery-3.5.1.min.js',
-        '/lib/jquery-ui.min.js',
-    ];
-    for (const s of scripts) {
-        const response = await fetch(s);
-        if (response.ok) {
-            const script = manager.document.createElement('script');
-            script.innerHTML = await response.text();
-            dom.append(script);
-        }
+    const response = await fetch(new URL('html/manager.html', BASE_URL));
+    if (!response.ok) {
+        toastr.error('Failed to load the CSS Snippets manager template.');
+        return '';
     }
-    const sortableScript = manager.document.createElement('script');
-    sortableScript.innerHTML = `
-        $('#csss--list').sortable({
-            delay: window.sortableDelay,
-            stop: window.sortableStop,
-        });
-    `;
-    dom.append(sortableScript);
-    const editorScript = manager.document.createElement('script');
-    editorScript.type = 'module';
-    editorScript.innerHTML = `
-        import './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/prism/languages/css.js';
-        import { highlightText } from './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/prism/index.js';
-        import { createEditor } from './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/index.js';
-        import { highlightBracketPairs } from './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/extensions/matchBrackets/highlight.js';
-        import { matchBrackets } from './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/extensions/matchBrackets/index.js';
-        import { indentGuides } from './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/extensions/guides.js';
-        import { defaultCommands } from './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/extensions/commands.js';
-        import { autoComplete, registerCompletions, fuzzyFilter } from './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/extensions/autocomplete/index.js';
-        import { cursorPosition } from './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/extensions/cursor.js';
-        import { cssCompletion } from './scripts/extensions/third-party/SillyTavern-CssSnippets/lib/prism-code-editor/extensions/autocomplete/css/index.js';
+    const tpl = new DOMParser().parseFromString(await response.text(), 'text/html');
+    /**@type {HTMLElement} */
+    const dom = /**@type {HTMLElement}*/(document.importNode(tpl.querySelector('#csss--root'), true));
 
-        /**
-         *
-         * @param {HTMLElement} content
-         * @param {Snippet} snippet
-         */
-        window.createEditor = (content, snippet)=>{
-            registerCompletions(['css'], {
-                sources: [cssCompletion()],
-            });
-            return createEditor(
-                content,
-                {
-                    value: snippet.content,
+    manager = document.createElement('div');
+    manager.id = 'csss--overlay';
+    manager.tabIndex = -1;
+    manager.append(dom);
 
-                    insertSpaces: false,
-                    language: 'css',
-                    lineNumbers: true,
-                    readOnly: false,
-                    tabSize: 4,
-                    wordWrap: false,
-                    onUpdate: (value)=>{
-                        snippet.content = value;
-                        snippet.save();
-                    },
-                },
-                highlightBracketPairs(),
-                matchBrackets(true),
-                indentGuides(),
-                defaultCommands(),
-                cursorPosition(),
-                autoComplete({
-                    filter: fuzzyFilter,
-                    closeOnBlur: true,
-                    explicitOnly: false,
-                    preferAbove: true,
-                }),
-            );
-        };
-    `;
-    dom.append(editorScript);
+    // close button (X)
+    dom.querySelector('#csss--close').addEventListener('click', ()=>closeCssManager());
+    makeDraggable(manager, dom.querySelector('#csss--head > h4'));
+
+    // keep SillyTavern's global shortcuts from firing while working in the manager
+    manager.addEventListener('keydown', (evt)=>{
+        if (evt.key == 'Escape' && !manager.querySelector('.csss--blocker, .csss--filterMenu, #csss--settings-v2.csss--active')) {
+            closeCssManager();
+        }
+        evt.stopPropagation();
+    });
 
     collapser = dom.querySelector('#csss--collapse');
     collapser.addEventListener('click', ()=>{
@@ -1109,6 +1088,7 @@ const showCssManager = async()=>{
                 importSnippets(await file.text());
             } catch { /* empty */ }
         }
+        imp.value = '';
     });
     const importSnippets = (text)=>{
         const snippets = [];
@@ -1134,7 +1114,11 @@ const showCssManager = async()=>{
         settings.save();
     };
     dom.querySelector('#csss--import').addEventListener('click', ()=>imp.click());
-    dom.addEventListener('paste', (evt)=>{
+    manager.addEventListener('paste', (evt)=>{
+        const target = /**@type {HTMLElement}*/(evt.target);
+        if (target.closest?.('input, textarea, [contenteditable], .csss--blocker, #csss--settings-v2')) return;
+        evt.preventDefault();
+        evt.stopPropagation();
         importSnippets(evt.clipboardData.getData('text'));
     });
     let exp = dom.querySelector('#csss--export');
@@ -1197,23 +1181,32 @@ const showCssManager = async()=>{
         }
         updateExportSelection();
     });
-    expCopy.addEventListener('click', ()=>{
+    expCopy.addEventListener('click', async()=>{
         if (!isExporting) return;
         if (selectedList.length > 0) {
-            const ta = document.createElement('textarea'); {
-                ta.value = JSON.stringify(selectedList);
-                ta.style.position = 'fixed';
-                ta.style.inset = '0';
-                dom.append(ta);
-                ta.focus();
-                ta.select();
-                try {
-                    manager.document.execCommand('copy');
-                } catch (err) {
-                    console.error('Unable to copy to clipboard', err);
+            const text = JSON.stringify(selectedList);
+            let copied = false;
+            try {
+                await navigator.clipboard.writeText(text);
+                copied = true;
+            } catch { /* fall back below */ }
+            if (!copied) {
+                const ta = document.createElement('textarea'); {
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.inset = '0';
+                    dom.append(ta);
+                    ta.focus();
+                    ta.select();
+                    try {
+                        copied = document.execCommand('copy');
+                    } catch (err) {
+                        console.error('Unable to copy to clipboard', err);
+                    }
+                    ta.remove();
                 }
-                ta.remove();
             }
+            if (copied) toastr.success(`Copied ${selectedList.length} snippet(s) to clipboard.`);
         }
         stopExporting();
     });
@@ -1255,7 +1248,12 @@ const showCssManager = async()=>{
             query = search.value.split(':').slice(1).join(':');
             fields = [search.value.split(':')[0]];
         }
-        const re = new RegExp(query, 'i');
+        let re;
+        try {
+            re = new RegExp(query, 'i');
+        } catch {
+            re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        }
         for (const snippet of settings.snippetList) {
             const li = snippetDomMapper.find(it=>it.snippet == snippet).li;
             let found = false;
@@ -1295,11 +1293,12 @@ const showCssManager = async()=>{
             return;
         }
         const rect = filterBtn.getBoundingClientRect();
+        const managerRect = manager.getBoundingClientRect();
         filterMenu = document.createElement('div'); {
             filterMenu.classList.add('csss--filterMenu');
             filterMenu.classList.add('list-group');
-            filterMenu.style.top = `${rect.top + rect.height}px`;
-            filterMenu.style.right = `${manager.innerWidth - rect.right}px`;
+            filterMenu.style.top = `${rect.bottom - managerRect.top}px`;
+            filterMenu.style.right = `${managerRect.right - rect.right}px`;
             [
                 { key:'disabled', label:'Hide disabled snippets' },
                 { key:'theme', label:'Hide snippets for other themes' },
@@ -1323,32 +1322,30 @@ const showCssManager = async()=>{
                     filterMenu.append(item);
                 }
             });
-            manager.document.body.append(filterMenu);
+            manager.append(filterMenu);
         }
     });
 
     const settingsBtn = dom.querySelector('#csss--settings');
     settingsBtn.addEventListener('click', ()=>{
-        settings.toggle(dom);
+        settings.toggle(manager);
     });
 
     dom.querySelector('.csss--add').addEventListener('click', ()=>createSnippet());
 
-    if (isUnloaded) {
-        console.log('[CSSS]', 'running setup again');
-        setup();
-    }
-    manager.document.body.innerHTML = '';
-    manager.document.body.append(dom);
-    let onUnloadBound;
-    const onUnload = (evt)=>{
-        console.log('[CSSS]', 'UNLOAD', evt, evt.target.defaultView, evt.target.defaultView == manager);
+    document.body.append(manager);
+    manager.focus();
 
-        manager.removeEventListener('unload', onUnloadBound);
-        manager = null;
-    };
-    onUnloadBound = onUnload.bind(this);
-    manager.addEventListener('unload', onUnloadBound);
+    // drag & drop sorting (SillyTavern already ships jQuery UI)
+    $(list).sortable({
+        delay: getSortableDelay(),
+        handle: '.drag-handle',
+        stop: ()=>{
+            // @ts-ignore
+            settings.snippetList.sort((a,b)=>Array.from(list.children).findIndex(it=>it.snippet == a) - Array.from(list.children).findIndex(it=>it.snippet == b));
+            saveSettingsDebounced();
+        },
+    });
     return '';
 };
 

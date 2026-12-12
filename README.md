@@ -1,4 +1,25 @@
-# CSS Snippets
+# ThemeCssPlus
+
+[LenAnderson/SillyTavern-CssSnippets](https://github.com/LenAnderson/SillyTavern-CssSnippets) (v1.21.2)를 가져와 개조한 버전입니다.
+
+## 원본과 달라진 점
+
+- 스니펫 매니저가 **별도 브라우저 창(팝업)이 아니라 SillyTavern 화면 안의 패널**로 열립니다.
+  - 오른쪽 위 **X 버튼**이나 **Esc** 키로 닫습니다.
+  - PC에서는 제목("CSS Snippets")을 잡고 끌어서 옮길 수 있고, 오른쪽 아래 모서리로 크기를 조절할 수 있습니다.
+  - 모바일(좁은 화면)에서는 전체 화면으로 열립니다.
+- 확장 폴더 경로가 `SillyTavern-CssSnippets`로 고정돼 있던 부분을 없애서, 어떤 폴더 이름으로 설치해도 동작합니다.
+- 테마/캐릭터 지정 창에서 현재 테마·캐릭터 체크박스를 누르면 오류가 나던 버그를 고쳤습니다.
+
+## 설치
+
+SillyTavern 확장 설치 메뉴에 이 주소를 넣으세요: `https://github.com/IY-0320/ThemeCssPlus`
+
+> 원본 CSS Snippets 확장과 같은 설정(`extension_settings.cssSnippets`)을 쓰므로, 기존 스니펫이 그대로 보입니다. 두 확장을 동시에 켜지는 마세요.
+
+---
+
+# CSS Snippets (원본 설명)
 
 Adds a UI to manage custom CSS snippets.
 
@@ -12,7 +33,7 @@ Snippets can be globally activated, linked to a specific theme, or linked to a s
 ## Installation
 
 Use ST's inbuilt extension installer with this URL:  
-https://github.com/LenAnderson/SillyTavern-CssSnippets/
+https://github.com/IY-0320/ThemeCssPlus
 
 
 
