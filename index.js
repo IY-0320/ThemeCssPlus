@@ -1058,6 +1058,17 @@ const makeDraggable = (panel, handle)=>{
     });
 };
 const showCssManager = async()=>{
+    try {
+        return await showCssManagerInner();
+    } catch (err) {
+        console.error('[CSSS]', 'failed to open manager', err);
+        manager?.remove();
+        manager = null;
+        toastr.error(`${err?.message ?? err}`, 'ThemeCssPlus: 매니저 열기 오류', { timeOut: 0, extendedTimeOut: 0, closeButton: true });
+        return '';
+    }
+};
+const showCssManagerInner = async()=>{
     if (manager) {
         manager.focus();
         return '';
@@ -1437,4 +1448,9 @@ const addSyntaxHighlight = (message, messageSyntaxInner, language)=>{
 
 
 
-init();
+init().catch((err)=>{
+    console.error('[CSSS]', 'init failed', err);
+    try {
+        toastr.error(`${err?.message ?? err}`, 'ThemeCssPlus: 시작 중 오류', { timeOut: 0, extendedTimeOut: 0, closeButton: true });
+    } catch { /* empty */ }
+});
