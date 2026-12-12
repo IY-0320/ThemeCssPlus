@@ -32,7 +32,6 @@ html > body {
   flex-direction: column;
   color: var(--SmartThemeBodyColor);
   background-color: var(--SmartThemeBlurTintColor);
-  backdrop-filter: blur(var(--SmartThemeBlurStrength, 10px));
   border: 1px solid var(--SmartThemeBorderColor);
   border-radius: 10px;
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.6);
@@ -306,7 +305,6 @@ html > body {
 		position: absolute;
 		inset: 0;
 		z-index: 10;
-		backdrop-filter: blur(4px);
 
 		> .csss--body {
             gap: 0;
@@ -646,4 +644,16 @@ html > body {
 #csss--overlay .pce-matches .match {
   background: color-mix(in srgb, var(--SmartThemeQuoteColor) 70%, transparent);
   outline: 2px solid var(--SmartThemeQuoteColor);
+}
+
+/* === performance (phones) === */
+#csss--overlay {
+  /* solid background instead of a live blur of everything behind the panel */
+  background-color: var(--csss-solid-bg);
+  contain: layout paint;
+}
+#csss--overlay #csss--list > .csss--snippet {
+  /* skip rendering snippets that are scrolled out of view */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
 }

@@ -19,7 +19,7 @@ import { defaultCommands } from './lib/prism-code-editor/extensions/commands.js'
 import { autoComplete, registerCompletions, fuzzyFilter } from './lib/prism-code-editor/extensions/autocomplete/index.js';
 import { cursorPosition } from './lib/prism-code-editor/extensions/cursor.js';
 import { cssCompletion } from './lib/prism-code-editor/extensions/autocomplete/css/index.js';
-import { searchWidget, highlightSelectionMatches } from './lib/prism-code-editor/extensions/search/index.js';
+import { searchWidget } from './lib/prism-code-editor/extensions/search/index.js';
 
 import { Settings } from './src/Settings.js';
 import { Snippet } from './src/Snippet.js';
@@ -45,6 +45,8 @@ registerCompletions(['css'], {
  * @param {Snippet} snippet
  */
 const createSnippetEditor = (content, snippet)=>{
+    // saving (and re-applying CSS) on every keystroke is slow on phones: batch it
+    const saveLater = debounce(()=>snippet.save(), 300);
     const search = searchWidget();
     const editor = createEditor(
         content,
@@ -58,7 +60,7 @@ const createSnippetEditor = (content, snippet)=>{
             wordWrap: false,
             onUpdate: (value)=>{
                 snippet.content = value;
-                snippet.save();
+                saveLater();
             },
         },
         highlightBracketPairs(),
@@ -73,7 +75,6 @@ const createSnippetEditor = (content, snippet)=>{
             preferAbove: true,
         }),
         search,
-        highlightSelectionMatches(),
     );
     // @ts-ignore
     editor.csssSearch = search;
@@ -655,6 +656,18 @@ let releaseSettingsBack;
 // typing in the editor saves on every keystroke: apply CSS at most every 150ms
 const updateCssDebounced = debounce(()=>updateCss(), 150);
 
+/**
+ * Syntax-highlighted preview for the snippet list. Only the first lines are rendered:
+ * the preview box shows a few lines anyway, and highlighting whole themes is slow on phones.
+ * @param {string} content
+ */
+const previewHtml = (content)=>{
+    const maxLines = 40;
+    const lines = (content ?? '').split('\n');
+    const shown = lines.length > maxLines ? `${lines.slice(0, maxLines).join('\n')}\n/* … +${lines.length - maxLines} lines */` : content ?? '';
+    return highlightText(shown, 'css');
+};
+
 const updateExportSelection = ()=>{
     selectedCount.textContent = `${selectedList.length}`;
     const filtered = snippetDomMapper.filter(it=>!it.li.classList.contains('csss--isFiltered') && !it.li.classList.contains('csss--isHidden')).map(it=>it.snippet);
@@ -883,7 +896,7 @@ const expand = (snippet, ta) => {
     const isChanged = ()=>editor && editor.value != original;
     const confirmDiscard = ()=>!isChanged() || confirm('수정한 내용을 버리고 원래대로 되돌릴까요?');
     const finish = ()=>{
-        ta.innerHTML = highlightText(snippet.content, 'css');
+        ta.innerHTML = previewHtml(snippet.content);
         editor.remove();
         blocker.remove();
     };
@@ -1076,7 +1089,7 @@ const makeSnippetDom = (snippet)=>{
         }
         /**@type {HTMLElement} */
         const contentSyntaxInner = li.querySelector('.csss--contentSyntaxInner');
-        contentSyntaxInner.innerHTML = highlightText(snippet.content, 'css');
+        contentSyntaxInner.innerHTML = previewHtml(snippet.content);
         contentSyntaxInner.addEventListener('click', (evt)=>{
             expand(snippet, contentSyntaxInner);
         });
