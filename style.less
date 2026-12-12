@@ -657,3 +657,21 @@ html > body {
   content-visibility: auto;
   contain-intrinsic-size: auto 160px;
 }
+#csss--overlay .prism-code-editor .pce-line {
+  /* the editor renders every line; let the browser skip painting lines that are scrolled out of view */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1.4em;
+  contain-intrinsic-width: none;
+}
+#csss--overlay .prism-code-editor .pce-line {
+  /* line numbers are drawn left of each line; keep that area inside the line box so it is not clipped */
+  margin-left: 0;
+  padding-left: var(--padding-left);
+}
+#csss--overlay .prism-code-editor.show-line-numbers:before {
+  /* lines are their own layers now: keep the gutter background below them */
+  z-index: 0;
+}
+#csss--overlay .prism-code-editor.show-line-numbers .pce-line:before {
+  background: var(--editor__bg);
+}
