@@ -78,7 +78,28 @@ const createSnippetEditor = (content, snippet)=>{
     );
     // @ts-ignore
     editor.csssSearch = search;
+    fixSearchPaste(search);
     return editor;
+};
+/**
+ * A one-line search input drops line breaks from pasted text: turn them into spaces instead.
+ * @param {any} search
+ */
+const fixSearchPaste = (search)=>{
+    const el = search?.element;
+    if (!el) return;
+    if (!el.csssPasteFixed) {
+        // a one-line input drops line breaks from pasted text: turn them into spaces instead
+        el.csssPasteFixed = true;
+        for (const input of el.querySelectorAll('input')) {
+            input.addEventListener('paste', (evt)=>{
+                const text = evt.clipboardData?.getData('text');
+                if (!text || !/[\r\n]/.test(text)) return;
+                evt.preventDefault();
+                document.execCommand('insertText', false, text.replace(/\s*[\r\n]+\s*/g, ' ').trim());
+            });
+        }
+    }
 };
 /**
  * Open the editor's find (& replace) widget, with Korean labels.
@@ -91,6 +112,7 @@ const openSearch = (editor, withReplace)=>{
     if (!search) return;
     search.open(true);
     const el = search.element;
+    fixSearchPaste(search);
     const find = /**@type {HTMLInputElement}*/(el.querySelector('.pce-find input'));
     const replace = /**@type {HTMLInputElement}*/(el.querySelector('.pce-replace input'));
     if (find) find.placeholder = '찾기';
