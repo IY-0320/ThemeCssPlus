@@ -578,3 +578,20 @@ html > body #CustomCSS-block > h4 {
     padding: 1em 0.5em;
   }
 }
+
+/* === editor toolbar: find / replace === */
+#csss--overlay > .csss--blocker > .csss--body .csss--dialogActions > .csss--spacer {
+  flex: 1 1 auto;
+}
+#csss--overlay > .csss--blocker > .csss--body .csss--dialogActions > .csss--find,
+#csss--overlay > .csss--blocker > .csss--body .csss--dialogActions > .csss--replace {
+  min-width: 0;
+  padding: 0.5em 0.9em;
+}
+#csss--overlay .prism-search {
+  max-width: calc(100% - 1em);
+}
+#csss--overlay .prism-search input {
+  color: var(--SmartThemeBodyColor);
+  max-width: 100%;
+}

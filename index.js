@@ -19,6 +19,7 @@ import { defaultCommands } from './lib/prism-code-editor/extensions/commands.js'
 import { autoComplete, registerCompletions, fuzzyFilter } from './lib/prism-code-editor/extensions/autocomplete/index.js';
 import { cursorPosition } from './lib/prism-code-editor/extensions/cursor.js';
 import { cssCompletion } from './lib/prism-code-editor/extensions/autocomplete/css/index.js';
+import { searchWidget, highlightSelectionMatches } from './lib/prism-code-editor/extensions/search/index.js';
 
 import { Settings } from './src/Settings.js';
 import { Snippet } from './src/Snippet.js';
@@ -29,7 +30,7 @@ const NAME = new URL(import.meta.url).pathname.split('/').at(-2);
 const BASE_URL = new URL('.', import.meta.url);
 
 // stylesheets for the code editor's autocomplete
-for (const css of ['lib/prism-code-editor/autocomplete.css', 'lib/prism-code-editor/autocomplete-icons.css']) {
+for (const css of ['lib/prism-code-editor/autocomplete.css', 'lib/prism-code-editor/autocomplete-icons.css', 'lib/prism-code-editor/search.css']) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = new URL(css, BASE_URL).href;
@@ -44,7 +45,8 @@ registerCompletions(['css'], {
  * @param {Snippet} snippet
  */
 const createSnippetEditor = (content, snippet)=>{
-    return createEditor(
+    const search = searchWidget();
+    const editor = createEditor(
         content,
         {
             value: snippet.content,
@@ -70,7 +72,39 @@ const createSnippetEditor = (content, snippet)=>{
             explicitOnly: false,
             preferAbove: true,
         }),
+        search,
+        highlightSelectionMatches(),
     );
+    // @ts-ignore
+    editor.csssSearch = search;
+    return editor;
+};
+/**
+ * Open the editor's find (& replace) widget, with Korean labels.
+ * @param {any} editor
+ * @param {boolean} withReplace
+ */
+const openSearch = (editor, withReplace)=>{
+    /**@type {import('./lib/prism-code-editor/extensions/search/widget.js').SearchWidget} */
+    const search = editor.csssSearch;
+    if (!search) return;
+    search.open(true);
+    const el = search.element;
+    const find = /**@type {HTMLInputElement}*/(el.querySelector('.pce-find input'));
+    const replace = /**@type {HTMLInputElement}*/(el.querySelector('.pce-replace input'));
+    if (find) find.placeholder = '찾기';
+    if (replace) replace.placeholder = '바꿀 내용';
+    const [replaceOne, replaceAll] = /**@type {HTMLElement[]}*/([...el.querySelectorAll('.pce-replace button')]);
+    if (replaceOne && replaceOne.textContent == 'Replace') replaceOne.textContent = '바꾸기';
+    if (replaceAll && replaceAll.textContent == 'All') {
+        replaceAll.textContent = '모두';
+        replaceAll.title = '모두 바꾸기';
+    }
+    const expand = el.querySelector('.pce-expand');
+    if (withReplace && expand?.getAttribute('aria-expanded') != 'true') {
+        /**@type {HTMLElement}*/(expand).click();
+    }
+    (withReplace && find?.value ? replace : find)?.focus();
 };
 const watchCss = async()=>{
     try {
@@ -872,6 +906,22 @@ const expand = (snippet, ta) => {
             }
             const actions = document.createElement('div'); {
                 actions.classList.add('csss--dialogActions');
+                const find = document.createElement('button'); {
+                    find.classList.add('csss--find', 'menu_button', 'fa-solid', 'fa-magnifying-glass');
+                    find.title = '찾기 (Ctrl+F)';
+                    find.addEventListener('click', ()=>openSearch(editor, false));
+                    actions.append(find);
+                }
+                const replace = document.createElement('button'); {
+                    replace.classList.add('csss--replace', 'menu_button', 'fa-solid', 'fa-right-left');
+                    replace.title = '찾아 바꾸기';
+                    replace.addEventListener('click', ()=>openSearch(editor, true));
+                    actions.append(replace);
+                }
+                const spacer = document.createElement('div'); {
+                    spacer.classList.add('csss--spacer');
+                    actions.append(spacer);
+                }
                 const cancel = document.createElement('button'); {
                     cancel.classList.add('csss--cancel');
                     cancel.classList.add('menu_button');
