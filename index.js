@@ -740,6 +740,7 @@ const showThemes = (snippet) => {
             }
             const ok = document.createElement('button'); {
                 ok.classList.add('csss--ok');
+                ok.classList.add('menu_button');
                 ok.textContent = 'OK';
                 ok.addEventListener('click', ()=>{
                     blocker.remove();
@@ -771,6 +772,7 @@ const expand = (snippet, ta) => {
             }
             const ok = document.createElement('button'); {
                 ok.classList.add('csss--ok');
+                ok.classList.add('menu_button');
                 ok.textContent = 'OK';
                 ok.addEventListener('click', ()=>{
                     snippet.content = editor.value;

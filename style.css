@@ -380,3 +380,149 @@ html > body #CustomCSS-block > h4 {
     filter: invert(0);
   }
 }
+
+/*
+ * === FOLLOW THE ACTIVE SILLYTAVERN THEME ===
+ * Everything below maps the manager, code preview and code editor colors
+ * onto SillyTavern's theme variables (--SmartTheme*), so they change with the theme.
+ */
+#csss--overlay {
+  --csss-text: var(--SmartThemeBodyColor);
+  --csss-accent: var(--SmartThemeQuoteColor);
+  --csss-em: var(--SmartThemeEmColor);
+  --csss-underline: var(--SmartThemeUnderlineColor);
+  --csss-border: var(--SmartThemeBorderColor);
+  --csss-shadow: var(--SmartThemeShadowColor, rgba(0, 0, 0, 0.6));
+  --csss-faint: color-mix(in srgb, var(--csss-text) 12%, transparent);
+  box-shadow: 0 0 20px var(--csss-shadow);
+}
+#csss--overlay #csss--head {
+  background-color: var(--SmartThemeBlurTintColor);
+  box-shadow: 0 0 3px var(--csss-shadow);
+  border-bottom: 1px solid var(--csss-border);
+}
+#csss--overlay .csss--contentSyntaxInner {
+  background-color: var(--SmartThemeChatTintColor);
+}
+#csss--overlay > .csss--blocker > .csss--body.csss--expand {
+  background-color: var(--SmartThemeBlurTintColor);
+}
+#csss--overlay > .csss--blocker > .csss--body > .csss--ok {
+  margin: 0.5em;
+}
+#csss--overlay > .csss--filterMenu {
+  background-color: var(--SmartThemeBlurTintColor);
+  border: 1px solid var(--csss-border);
+  color: var(--csss-text);
+}
+
+/* code editor (expanded view) */
+#csss--overlay .prism-code-editor {
+  caret-color: var(--csss-text);
+  color-scheme: normal;
+  --editor__bg: var(--SmartThemeChatTintColor);
+  --editor__line-number: color-mix(in srgb, var(--csss-text) 45%, transparent);
+  --editor__border-highlight: 2px solid var(--csss-faint);
+  --editor__bg-highlight: var(--csss-faint);
+  --editor__bg-selection-match: color-mix(in srgb, var(--csss-accent) 20%, transparent);
+  --editor__bg-fold: var(--csss-text);
+  --bg-guide-indent: color-mix(in srgb, var(--csss-text) 15%, transparent);
+  --widget__border: var(--csss-border);
+  --widget__bg: var(--SmartThemeBlurTintColor);
+  --widget__color: var(--csss-text);
+  --widget__color-active: var(--csss-accent);
+  --widget__color-options: color-mix(in srgb, var(--csss-text) 70%, transparent);
+  --widget__bg-input: var(--SmartThemeChatTintColor);
+  --widget__bg-hover: var(--csss-faint);
+  --widget__bg-active: color-mix(in srgb, var(--csss-accent) 35%, transparent);
+  --widget__focus-ring: var(--csss-accent);
+  --search__bg-find: color-mix(in srgb, var(--csss-accent) 30%, transparent);
+  --pce-ac-icon-class: var(--csss-accent);
+  --pce-ac-icon-enum: var(--csss-accent);
+  --pce-ac-icon-function: var(--csss-em);
+  --pce-ac-icon-interface: var(--csss-underline);
+  --pce-ac-icon-variable: var(--csss-underline);
+}
+#csss--overlay .match-highlight {
+  --editor__bg-highlight: var(--csss-faint);
+}
+#csss--overlay .active-line {
+  --editor__line-number: var(--csss-text);
+}
+#csss--overlay .guide-indents .active {
+  --bg-guide-indent: color-mix(in srgb, var(--csss-text) 40%, transparent);
+}
+#csss--overlay .prism-code-editor textarea::selection {
+  background: color-mix(in srgb, var(--csss-accent) 35%, transparent);
+  color: transparent;
+}
+#csss--overlay .active-bracket {
+  box-shadow: inset 0 0 0 1px var(--csss-accent);
+}
+#csss--overlay .active-tagname,
+#csss--overlay .word-matches span {
+  background: color-mix(in srgb, var(--csss-accent) 25%, transparent);
+}
+
+/* syntax colors (snippet preview + editor) */
+#csss--overlay [class*=language-],
+#csss--overlay .language-css,
+#csss--overlay .token.punctuation,
+#csss--overlay .token.operator,
+#csss--overlay .token.combinator,
+#csss--overlay .token.plain-text,
+#csss--overlay .pce-tooltip {
+  color: var(--csss-text);
+}
+#csss--overlay .token.selector,
+#csss--overlay .token.atrule,
+#csss--overlay .token.atrule .token.rule,
+#csss--overlay .token.keyword,
+#csss--overlay .token.important {
+  color: var(--csss-accent);
+}
+#csss--overlay .token.property,
+#csss--overlay .token.variable,
+#csss--overlay .token.function,
+#csss--overlay .token.class-name,
+#csss--overlay .token.builtin {
+  color: var(--csss-em);
+}
+#csss--overlay .token.string,
+#csss--overlay .token.url,
+#csss--overlay .token.attr-value,
+#csss--overlay .token.color,
+#csss--overlay .token.number,
+#csss--overlay .token.unit,
+#csss--overlay .token.boolean,
+#csss--overlay .token.constant,
+#csss--overlay .token.escape {
+  color: var(--csss-underline);
+}
+#csss--overlay .token.comment,
+#csss--overlay .token.prolog {
+  color: var(--csss-text);
+  opacity: 0.55;
+  font-style: italic;
+}
+#csss--overlay .token.bracket-level-0,
+#csss--overlay .token.bracket-level-3,
+#csss--overlay .token.bracket-level-6,
+#csss--overlay .token.bracket-level-9 {
+  color: var(--csss-accent);
+}
+#csss--overlay .token.bracket-level-1,
+#csss--overlay .token.bracket-level-4,
+#csss--overlay .token.bracket-level-7,
+#csss--overlay .token.bracket-level-10 {
+  color: var(--csss-em);
+}
+#csss--overlay .token.bracket-level-2,
+#csss--overlay .token.bracket-level-5,
+#csss--overlay .token.bracket-level-8,
+#csss--overlay .token.bracket-level-11 {
+  color: var(--csss-underline);
+}
+#csss--overlay .token.bracket-error {
+  color: #ff1212cc;
+}
