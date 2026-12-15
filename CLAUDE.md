@@ -1,4 +1,4 @@
-# CLAUDE.md
+# ThemeCssPlus (TCP) 작업 노트
 
 **ThemeCssPlus (TCP)**: a SillyTavern UI extension, forked from LenAnderson's
 [SillyTavern-CssSnippets](https://github.com/LenAnderson/SillyTavern-CssSnippets) v1.21.2 and reworked.
