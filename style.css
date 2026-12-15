@@ -596,6 +596,35 @@ html > body #CustomCSS-block > h4 {
   color: var(--SmartThemeBodyColor);
   max-width: 100%;
 }
+#csss--overlay .prism-search .pce-replace {
+  height: auto;
+  min-height: 1.5em;
+  align-items: flex-start;
+}
+#csss--overlay .prism-search .pce-replace textarea {
+  padding: 0.1em 0 0.1em 0.3em;
+  /* a bit narrower than the find box: the Korean "바꾸기 / 모두" buttons are wider than prev / next */
+  width: calc(var(--search-width, 20em) - 10ch - 4px - 2.2em);
+  max-width: 100%;
+  min-height: 1.3em;
+  max-height: 6.8em;
+  height: 1.3em;
+  margin: 0;
+  font: inherit;
+  line-height: 1.3em;
+  border: none;
+  outline: 0;
+  background: #0000;
+  color: var(--SmartThemeBodyColor);
+  resize: none;
+  overflow-y: auto;
+  white-space: pre;
+  box-sizing: border-box;
+  box-shadow: none;
+}
+#csss--overlay .prism-search .pce-replace button {
+  align-self: stretch;
+}
 
 /* === search: clearly visible matches === */
 #csss--overlay .pce-matches span {

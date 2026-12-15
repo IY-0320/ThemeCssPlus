@@ -19,6 +19,7 @@ import { defaultCommands } from './lib/prism-code-editor/extensions/commands.js'
 import { autoComplete, registerCompletions, fuzzyFilter } from './lib/prism-code-editor/extensions/autocomplete/index.js';
 import { cursorPosition } from './lib/prism-code-editor/extensions/cursor.js';
 import { cssCompletion } from './lib/prism-code-editor/extensions/autocomplete/css/index.js';
+import { l as looseSearchPattern } from './lib/prism-code-editor/search-CRvSzFe6.js';
 import { searchWidget } from './lib/prism-code-editor/extensions/search/index.js';
 
 import { Settings } from './src/Settings.js';
@@ -99,6 +100,17 @@ const fixSearchPaste = (search)=>{
                 document.execCommand('insertText', false, text.replace(/\s*[\r\n]+\s*/g, ' ').trim());
             });
         }
+        // the replace box is multi-line: grow with its content (up to 5 lines); Enter adds a line, Ctrl+Enter replaces
+        const replace = /**@type {HTMLTextAreaElement & {csssFit?:()=>void}}*/(el.querySelector('.pce-replace textarea'));
+        if (replace) {
+            replace.placeholder = '바꿀 내용 (여러 줄 가능)';
+            replace.csssFit = ()=>{
+                replace.style.height = 'auto';
+                replace.style.height = `${replace.scrollHeight}px`;
+            };
+            replace.addEventListener('input', replace.csssFit);
+            el.querySelector('.pce-expand')?.addEventListener('click', ()=>requestAnimationFrame(replace.csssFit));
+        }
     }
 };
 /**
@@ -114,11 +126,13 @@ const openSearch = (editor, withReplace)=>{
     const el = search.element;
     fixSearchPaste(search);
     const find = /**@type {HTMLInputElement}*/(el.querySelector('.pce-find input'));
-    const replace = /**@type {HTMLInputElement}*/(el.querySelector('.pce-replace input'));
+    const replace = /**@type {HTMLTextAreaElement}*/(el.querySelector('.pce-replace textarea'));
     if (find) find.placeholder = '찾기';
-    if (replace) replace.placeholder = '바꿀 내용';
     const [replaceOne, replaceAll] = /**@type {HTMLElement[]}*/([...el.querySelectorAll('.pce-replace button')]);
-    if (replaceOne && replaceOne.textContent == 'Replace') replaceOne.textContent = '바꾸기';
+    if (replaceOne && replaceOne.textContent == 'Replace') {
+        replaceOne.textContent = '바꾸기';
+        replaceOne.title = '바꾸기 (Ctrl+Enter)';
+    }
     if (replaceAll && replaceAll.textContent == 'All') {
         replaceAll.textContent = '모두';
         replaceAll.title = '모두 바꾸기';
@@ -127,6 +141,7 @@ const openSearch = (editor, withReplace)=>{
     if (withReplace && expand?.getAttribute('aria-expanded') != 'true') {
         /**@type {HTMLElement}*/(expand).click();
     }
+    replace?.csssFit?.();
     (withReplace && find?.value ? replace : find)?.focus();
 };
 const watchCss = async()=>{
@@ -1678,11 +1693,13 @@ const showCssManagerInner = async()=>{
         } catch {
             re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
         }
+        // also match as plain text that ignores spacing / line breaks (same as the editor's find)
+        const loose = query.trim() ? new RegExp(looseSearchPattern(query), 'i') : null;
         for (const snippet of settings.snippetList) {
             const li = snippetDomMapper.find(it=>it.snippet == snippet).li;
             let found = false;
             for (const field of fields) {
-                found = found || re.test(snippet[field]);
+                found = found || re.test(snippet[field]) || !!loose?.test(snippet[field] ?? '');
             }
             if (found) {
                 li.classList.remove('csss--isHidden');
