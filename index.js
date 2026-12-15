@@ -230,6 +230,7 @@ const init = async()=>{
         hasFilesPlugin = true;
     } catch { /* empty */ }
     updateCss();
+    watchCustomStyle();
 
     themeLoop();
 
@@ -591,6 +592,173 @@ const sanitize = (css)=>{
     style.remove();
     return Array.from(sheet.cssRules).map(it=>(it.cssText) ?? '').join('\n');
 };
+/*
+ * === --custom-theme-style-inputs MERGING ===
+ * The "Custom Theme Style Inputs" extension reads one JSON array from the CSS variable
+ * --custom-theme-style-inputs on :root. A CSS variable can only have one value, so a snippet that
+ * declares it replaces the theme's whole list and the theme's own inputs disappear.
+ * Instead, take the arrays out of the snippets, add their entries to the theme's list
+ * (same varId → the snippet's entry replaces the theme's), and declare the combined list once.
+ */
+const CTSI_VAR = '--custom-theme-style-inputs';
+const isNameChar = (c)=>!!c && /[\w-]/.test(c);
+/** index just past the string starting at i (quote at css[i]) */
+const skipCssString = (css, i)=>{
+    const q = css[i];
+    for (i++; i < css.length; i++) {
+        if (css[i] == '\\') i++;
+        else if (css[i] == q || css[i] == '\n') return i + 1;
+    }
+    return css.length;
+};
+/** index just past the bracket that closes the "[" at css[i], or -1 */
+const matchArrayEnd = (css, i)=>{
+    let depth = 0;
+    for (; i < css.length; i++) {
+        const c = css[i];
+        if (c == '"' || c == "'") { i = skipCssString(css, i) - 1; continue; }
+        if (c == '[' || c == '{') depth++;
+        else if (c == ']' || c == '}') { depth--; if (depth == 0) return c == ']' ? i + 1 : -1; }
+    }
+    return -1;
+};
+/**
+ * Find every `--custom-theme-style-inputs: [ ... ]` declaration outside comments and strings.
+ * @param {string} css
+ * @returns {{start:number, end:number, json:string}[]} start..end covers the whole declaration (incl. !important and ;)
+ */
+const scanInputsDecls = (css)=>{
+    const res = [];
+    const n = css.length;
+    let i = 0;
+    while (i < n) {
+        const c = css[i];
+        if (c == '/' && css[i + 1] == '*') {
+            const e = css.indexOf('*/', i + 2);
+            i = e < 0 ? n : e + 2;
+            continue;
+        }
+        if (c == '"' || c == "'") { i = skipCssString(css, i); continue; }
+        if (c == '-' && css.startsWith(CTSI_VAR, i) && !isNameChar(css[i - 1]) && !isNameChar(css[i + CTSI_VAR.length])) {
+            let j = i + CTSI_VAR.length;
+            while (/\s/.test(css[j] ?? '')) j++;
+            if (css[j] == ':') {
+                j++;
+                while (/\s/.test(css[j] ?? '')) j++;
+                const valEnd = css[j] == '[' ? matchArrayEnd(css, j) : -1;
+                if (valEnd > 0) {
+                    let k = valEnd;
+                    while (/\s/.test(css[k] ?? '')) k++;
+                    if (css.slice(k, k + 10).toLowerCase() == '!important') {
+                        k += 10;
+                        while (/\s/.test(css[k] ?? '')) k++;
+                    }
+                    if (css[k] == ';') k++;
+                    res.push({ start:i, end:k, json:css.slice(j, valEnd) });
+                    i = k;
+                    continue;
+                }
+            }
+        }
+        i++;
+    }
+    return res;
+};
+/** @returns {any[]|null} the entries, or null when the text is not a JSON array */
+const parseInputs = (json)=>{
+    for (const text of [json, json.replace(/,(\s*[\]}])/g, '$1')]) {
+        try {
+            const arr = JSON.parse(text);
+            if (Array.isArray(arr)) return arr;
+        } catch { /* try the lenient form */ }
+    }
+    return null;
+};
+let lastInputs = null;
+let badInputsWarned = '';
+let badInputsTimer;
+/**
+ * Take the --custom-theme-style-inputs arrays out of the snippet CSS and append one combined
+ * declaration (theme entries + snippet entries).
+ * @param {string} css snippet CSS
+ * @returns {string}
+ */
+const mergeThemeInputs = (css)=>{
+    const decls = scanInputsDecls(css);
+    const items = [];
+    let out = css;
+    let bad = 0;
+    for (let i = decls.length - 1; i >= 0; i--) {
+        const d = decls[i];
+        const arr = parseInputs(d.json);
+        // a broken list is left out too, so it cannot wipe out the theme's inputs
+        if (arr) items.unshift(...arr); else bad++;
+        out = `${out.slice(0, d.start)}/* ${CTSI_VAR}: ${arr ? 'merged with the theme\'s list below' : 'left out (not a valid JSON list)'} */${out.slice(d.end)}`;
+    }
+    // warn only once the broken list has stayed the same for a moment (not on every keystroke)
+    clearTimeout(badInputsTimer);
+    if (bad) {
+        const key = decls.map(d=>d.json).join('|');
+        if (badInputsWarned != key) {
+            badInputsTimer = setTimeout(()=>{
+                badInputsWarned = key;
+                toastr.warning(`스니펫의 ${CTSI_VAR} 목록 형식이 올바르지 않아서 이 목록은 빼고 적용했어요. 테마 목록은 그대로예요. 쉼표·따옴표·괄호를 확인해 주세요.`, 'ThemeCssPlus');
+            }, 2500);
+        }
+    }
+    let merged = null;
+    if (items.length) {
+        // in the theme, as in any CSS, the last declaration of the variable is the one in effect
+        const themeCss = document.getElementById('custom-style')?.textContent ?? '';
+        const themeDecls = scanInputsDecls(themeCss);
+        let base = [];
+        for (let i = themeDecls.length - 1; i >= 0; i--) {
+            const arr = parseInputs(themeDecls[i].json);
+            if (arr) { base = arr; break; }
+        }
+        merged = [...base];
+        const at = new Map();
+        merged.forEach((e, i)=>{ if (e?.varId && !at.has(e.varId)) at.set(e.varId, i); });
+        for (const e of items) {
+            if (e?.varId && at.has(e.varId)) {
+                merged[at.get(e.varId)] = e;
+            } else {
+                if (e?.varId) at.set(e.varId, merged.length);
+                merged.push(e);
+            }
+        }
+        out += [
+            '\n\n\n\n',
+            '/*',
+            ` * === ${CTSI_VAR}: THEME + SNIPPETS ===`,
+            ' */',
+            // html:root beats the theme's :root even if the theme also uses !important
+            `html:root { ${CTSI_VAR}: ${JSON.stringify(merged)} !important; }`,
+        ].join('\n');
+    }
+    const key = merged ? JSON.stringify(merged) : '';
+    if (lastInputs !== null && key != lastInputs) {
+        // let the inputs extension rebuild its list (it re-reads the variable on SETTINGS_UPDATED)
+        setTimeout(()=>eventSource.emit(event_types.SETTINGS_UPDATED), 0);
+    }
+    lastInputs = key;
+    return out;
+};
+/** re-merge when the theme's Custom CSS changes */
+let customStyleWatched = null;
+const watchCustomStyle = ()=>{
+    const mo = new MutationObserver(()=>updateCssDebounced());
+    const attach = ()=>{
+        const el = document.getElementById('custom-style');
+        if (!el || el == customStyleWatched) return;
+        customStyleWatched = el;
+        mo.observe(el, { childList:true, characterData:true, subtree:true });
+        updateCssDebounced();
+    };
+    new MutationObserver(attach).observe(document.head, { childList:true });
+    attach();
+};
+
 /** last CSS written to the page, to avoid needless (expensive) full-page style recalculation */
 let lastCss = null;
 const updateCss = ()=>{
@@ -600,7 +768,7 @@ const updateCss = ()=>{
         document.head.append(style);
     }
     const snips = [];
-    const css = [
+    let css = [
         '/*',
         ' * === GLOBAL SNIPPETS ===',
         ' */',
@@ -628,6 +796,7 @@ const updateCss = ()=>{
             ?.join('\n\n'),
         ),
     ].join('\n');
+    css = mergeThemeInputs(css);
     if (css == lastCss) return;
     lastCss = css;
     style.textContent = css;
