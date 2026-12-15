@@ -1,0 +1,17 @@
+const { chromium, devices } = require('playwright');
+(async()=>{ const b=await chromium.launch(); const ctx=await b.newContext(devices['Pixel 7']); const p=await ctx.newPage();
+const cdp=await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate',{rate:6});
+p.on('dialog',d=>d.accept());
+await p.goto('http://localhost:8000/'); await p.waitForTimeout(12000);
+await p.evaluate(()=>document.querySelectorAll('dialog').forEach(d=>d.close()));
+const big = Array.from({length:700},(_,i)=>`.sel-${i} > .x:hover { color: var(--c${i}, red); background: rgba(0,0,0,.${i%10}); } /* 주석 ${i} */`).join('\n');
+for (let k=0;k<8;k++) await p.evaluate(([t,k])=>SillyTavern.getContext().executeSlashCommandsWithOptions(`/csss-update name=heavy${k} create=true disabled=true ${t}`), [big,k]);
+await p.waitForTimeout(500);
+let t0=Date.now(); await p.evaluate(()=>document.querySelector('.csss--trigger').click()); await p.waitForSelector('#csss--overlay'); await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+console.log('open manager ms:', Date.now()-t0);
+t0=Date.now(); for(let i=0;i<10;i++){ await p.mouse.wheel(0,600); await p.evaluate(()=>new Promise(r=>requestAnimationFrame(r))); } console.log('scroll 10 steps ms:', Date.now()-t0);
+await p.locator('.csss--max').first().click(); await p.waitForSelector('.csss--blocker textarea'); await p.locator('.csss--blocker textarea').focus();
+t0=Date.now(); await p.keyboard.type('abcdefghij'); await p.evaluate(()=>new Promise(r=>requestAnimationFrame(r))); console.log('type 10 chars ms:', Date.now()-t0);
+await p.click('.csss--cancel');
+for (let k=0;k<8;k++) await p.evaluate((k)=>SillyTavern.getContext().executeSlashCommandsWithOptions(`/csss-delete heavy${k}`), k);
+await b.close();})();

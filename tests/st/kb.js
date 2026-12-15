@@ -1,0 +1,12 @@
+const { chromium, devices } = require('playwright');
+(async()=>{ const b=await chromium.launch(); const c=await b.newContext({...devices['Pixel 7']}); const p=await c.newPage();
+await p.goto('http://127.0.0.1:8000/'); await p.waitForTimeout(6000);
+await p.evaluate(()=>SillyTavern.getContext().executeSlashCommandsWithOptions('/csss'));
+await p.waitForSelector('#csss--overlay'); await p.waitForTimeout(800);
+const m=()=>p.evaluate(()=>{const r=document.querySelector('#csss--overlay').getBoundingClientRect();return [Math.round(r.top),Math.round(r.bottom),innerHeight]});
+console.log('open',await m());
+await p.setViewportSize({width:412,height:500}); await p.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
+console.log('kb up (1 frame)',await m());
+await p.setViewportSize({width:412,height:839}); await p.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
+console.log('kb down (1 frame)',await m());
+await b.close();})();

@@ -1,0 +1,24 @@
+const { chromium, devices } = require('playwright'); const fs=require('fs');
+(async()=>{ const b=await chromium.launch(); const p=await (await b.newContext(devices['Pixel 7'])).newPage(); p.on('dialog',d=>d.accept());
+p.on('pageerror',e=>{ if(!/Internal S/.test(e.message)) console.log('PAGEERR',e.message)});
+await p.goto('http://localhost:8000/'); await p.waitForTimeout(9000);
+await p.evaluate(()=>document.querySelectorAll('dialog').forEach(d=>d.close()));
+const css = fs.readFileSync('qr/user.css','utf8');
+await p.evaluate((t)=>SillyTavern.getContext().executeSlashCommandsWithOptions('/csss-update name=ml create=true disabled=true '+t.replace(/\|/g,'\\|')), css);
+await p.evaluate(()=>document.querySelector('.csss--trigger').click()); await p.waitForSelector('#csss--overlay');
+const idx = await p.evaluate(()=>[...document.querySelectorAll('.csss--name')].findIndex(i=>i.value=='ml'));
+await p.locator('.csss--max').nth(idx).click(); await p.waitForSelector('.csss--blocker textarea');
+console.log('line of target in editor:', await p.evaluate(()=>{ const v=document.querySelector('.csss--blocker textarea').value; const i=v.indexOf('&:has(.ctx-blocker:not(.locker)) #qr--bar > .qr--buttons'); return v.slice(0,i).split('\n').length; }));
+await p.locator('.csss--find').tap(); await p.waitForTimeout(200);
+const q = `&:has(.ctx-blocker:not(.locker)) #qr--bar > .qr--buttons {\n    height: 33px !important;`;
+await p.evaluate((q)=>{ const dt=new DataTransfer(); dt.setData('text/plain', q); const inp=document.querySelector('.pce-find input'); inp.focus(); inp.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true})); }, q);
+await p.waitForTimeout(400);
+console.log('input value:', JSON.stringify(await p.locator('.pce-find input').inputValue()));
+console.log('count:', await p.locator('.pce-match-count').textContent());
+console.log('selected:', JSON.stringify(await p.evaluate(()=>{const t=document.querySelector('.csss--blocker textarea'); return t.value.slice(t.selectionStart,t.selectionEnd);})));
+// also: pasted without our fix -> newline dropped, no indentation (worst case)
+await p.locator('.pce-find input').fill('.qr--buttons {height: 33px'); await p.waitForTimeout(300);
+console.log('no-space query count:', await p.locator('.pce-match-count').textContent());
+await p.screenshot({path:'ml.png'});
+await p.click('.csss--cancel'); await p.evaluate(()=>SillyTavern.getContext().executeSlashCommandsWithOptions('/csss-delete ml'));
+await b.close();})();
